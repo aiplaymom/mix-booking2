@@ -9,7 +9,7 @@
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', sans-serif; }
         body { background-color: #f4f6f9; color: #333; padding: 20px; }
-        .container { max-width: 1000px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .container { max-width: 1050px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
         
         h1 { font-size: 24px; font-weight: 700; color: #1a202c; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
         .sync-status { font-size: 13px; font-weight: 500; padding: 4px 10px; border-radius: 20px; background: #e2e8f0; color: #4a5568; }
@@ -80,6 +80,7 @@
         <div class="today-summary">
             <h3>
                 <span>📅 오늘({{ todayName }}) 실시간 예약 현황 요약</span>
+                <span style="font-size: 13px; font-weight: normal; color: #718096;">({{ currentWeekStr }})</span>
             </h3>
             <div class="summary-list">
                 <span v-for="summary in todaySummaries" class="summary-badge" :key="summary.mixerId">
@@ -122,20 +123,22 @@
                 <thead>
                     <tr>
                         <th style="width: 100px;">시간</th>
-                        <th v-for="day in days" :key="day">{{ day }}</th>
+                        <th v-for="dayObj in weekDays" :key="dayObj.key">
+                            {{ dayObj.label }}<br><span style="font-size: 11px; font-weight: normal; color: #718096;">({{ dayObj.dateStr }})</span>
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr v-for="timeSlot in timeSlots" :key="timeSlot">
                         <td style="font-weight: 600; background: #f7fafc;">{{ timeSlot }}</td>
-                        <td v-for="day in days" :key="day">
+                        <td v-for="dayObj in weekDays" :key="dayObj.key">
                             <div class="slot-box">
                                 <!-- 이미 예약된 경우 -->
-                                <template v-if="getBookedInfo(currentMixer.id, day, timeSlot)">
+                                <template v-if="getBookedInfo(currentMixer.id, dayObj.key, timeSlot)">
                                     <div class="booked">
-                                        <div class="booked-name">🔒 {{ getBookedInfo(currentMixer.id, day, timeSlot).name }}</div>
-                                        <div class="booked-purpose">({{ getBookedInfo(currentMixer.id, day, timeSlot).purpose }})</div>
-                                        <button class="cancel-btn" @click="cancelBooking(currentMixer.id, day, timeSlot)">예약 취소</button>
+                                        <div class="booked-name">🔒 {{ getBookedInfo(currentMixer.id, dayObj.key, timeSlot).name }}</div>
+                                        <div class="booked-purpose">({{ getBookedInfo(currentMixer.id, dayObj.key, timeSlot).purpose }})</div>
+                                        <button class="cancel-btn" @click="cancelBooking(currentMixer.id, dayObj.key, timeSlot)">예약 취소</button>
                                     </div>
                                 </template>
 
@@ -143,9 +146,9 @@
                                 <template v-else>
                                     <div v-if="currentMixer.status === '사용불가'" style="color: #a0aec0; font-size: 12px;">예약 불가</div>
                                     <div v-else class="book-input-group">
-                                        <input type="text" placeholder="이름" v-model="inputData[currentMixer.id + '-' + day + '-' + timeSlot].name">
-                                        <input type="text" placeholder="용도" v-model="inputData[currentMixer.id + '-' + day + '-' + timeSlot].purpose">
-                                        <button class="book-btn" @click="submitBooking(currentMixer.id, day, timeSlot)">예약하기</button>
+                                        <input type="text" placeholder="이름" v-model="inputData[currentMixer.id + '-' + dayObj.key + '-' + timeSlot].name">
+                                        <input type="text" placeholder="용도" v-model="inputData[currentMixer.id + '-' + dayObj.key + '-' + timeSlot].purpose">
+                                        <button class="book-btn" @click="submitBooking(currentMixer.id, dayObj.key, timeSlot)">예약하기</button>
                                     </div>
                                 </template>
                             </div>
@@ -174,11 +177,12 @@
                     { id: '5', name: '5번 배합기', status: '양호' },
                     { id: '6', name: '6번 배합기', status: '양호' },
                 ],
-                days: ['월요일', '화요일', '수요일', '목요일', '금요일'],
+                weekDays: [],
                 timeSlots: ['오전', '오후'],
                 bookings: [], 
                 inputData: {},
-                todayName: '월요일'
+                todayName: '월요일',
+                currentWeekStr: ''
             },
             computed: {
                 currentMixer() {
@@ -198,14 +202,12 @@
                 }
             },
             created() {
-                const dayIndex = new Date().getDay(); 
-                const dayMap = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
-                this.todayName = (dayIndex >= 1 && dayIndex <= 5) ? dayMap[dayIndex] : '월요일'; 
+                this.initCalendarDates();
 
                 this.mixers.forEach(m => {
-                    this.days.forEach(d => {
+                    this.weekDays.forEach(d => {
                         this.timeSlots.forEach(t => {
-                            this.$set(this.inputData, `${m.id}-${d}-${t}`, { name: '', purpose: '' });
+                            this.$set(this.inputData, `${m.id}-${d.key}-${t}`, { name: '', purpose: '' });
                         });
                     });
                 });
@@ -214,6 +216,47 @@
                 setInterval(() => this.fetchBookings(), 5000);
             },
             methods: {
+                initCalendarDates() {
+                    const now = new Date();
+                    const day = now.getDay();
+                    const diffToMonday = now.getDate() - day + (day === 0 ? -6 : 1);
+                    const monday = new Date(new Date(now).setDate(diffToMonday));
+
+                    const year = monday.getFullYear();
+                    const month = String(monday.getMonth() + 1).padStart(2, '0');
+                    const date = String(monday.getDate()).padStart(2, '0');
+                    const currentWeekId = `${year}-${month}-${date}`;
+
+                    // 주가 바뀌었는지 확인하고 바뀌었으면 시트 자동 초기화 요청
+                    const savedWeekId = localStorage.getItem('mixer_week_id');
+                    if (savedWeekId && savedWeekId !== currentWeekId) {
+                        this.resetServerBookings();
+                    }
+                    localStorage.setItem('mixer_week_id', currentWeekId);
+
+                    const dayNames = ['월요일', '화요일', '수요일', '목요일', '금요일'];
+                    this.weekDays = dayNames.map((name, index) => {
+                        const targetDate = new Date(monday);
+                        targetDate.setDate(monday.getDate() + index);
+                        const m = targetDate.getMonth() + 1;
+                        const d = targetDate.getDate();
+                        return { key: name, label: name, dateStr: `${m}/${d}` };
+                    });
+
+                    if (day >= 1 && day <= 5) {
+                        this.todayName = dayNames[day - 1];
+                    } else {
+                        this.todayName = '월요일';
+                    }
+
+                    this.currentWeekStr = `${this.weekDays[0].dateStr} ~ ${this.weekDays[4].dateStr} 주간`;
+                },
+                resetServerBookings() {
+                    fetch(API_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({ action: 'reset' })
+                    }).catch(err => console.log('Reset error', err));
+                },
                 getStatusDotClass(mixerId) {
                     const m = this.mixers.find(item => item.id === mixerId);
                     if (!m || m.status === '양호') return 'dot-green';
@@ -242,7 +285,7 @@
                 submitBooking(mixerId, day, timeSlot) {
                     const key = `${mixerId}-${day}-${timeSlot}`;
                     const info = this.inputData[key];
-                    if (!info || !info.name || !info.name.trim() || !info.purpose.trim()) {
+                    if (!info || !info.name.trim() || !info.purpose.trim()) {
                         alert('이름과 용도를 모두 입력해주세요.');
                         return;
                     }
