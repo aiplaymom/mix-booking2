@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oral health 연구팀 치약 배합기 예약창</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.7.14/dist/vue.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', sans-serif; }
+        body { background-color: #f4f6f9; color: #333; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        
+        h1 { font-size: 24px; font-weight: 700; color: #1a202c; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+        .sync-status { font-size: 13px; font-weight: 500; padding: 4px 10px; border-radius: 20px; background: #e2e8f0; color: #4a5568; }
+        .sync-status.synced { background: #c6f6d5; color: #22543d; }
+        .sync-status.syncing { background: #feebc8; color: #744210; }
+
+        /* 오늘 예약현황 요약 */
+        .today-summary { background: #ebf8ff; border: 1px solid #bee3f8; border-radius: 8px; padding: 15px 20px; margin-bottom: 25px; }
+        .today-summary h3 { font-size: 15px; color: #2b6cb0; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        .summary-list { display: flex; flex-wrap: wrap; gap: 10px; }
+        .summary-badge { background: #fff; padding: 6px 12px; border-radius: 6px; font-size: 13px; border: 1px solid #bee3f8; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
+
+        /* 기기 선택 탭 */
+        .mixer-tabs { display: flex; gap: 10px; margin-bottom: 25px; overflow-x: auto; padding-bottom: 5px; }
+        .mixer-tab { padding: 10px 18px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; transition: all 0.2s; white-space: nowrap; }
+        .mixer-tab:hover { background: #f7fafc; }
+        .mixer-tab.active { background: #3182ce; color: #fff; border-color: #3182ce; }
+
+        /* 상태 원형 배지 */
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+        .dot-green { background-color: #48bb78; }
+        .dot-yellow { background-color: #ecc94b; }
+        .dot-red { background-color: #f56565; }
+
+        /* 기기 관리 섹션 */
+        .mixer-panel { border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; background: #fafbfc; }
+        .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+        .panel-title { font-size: 18px; font-weight: 700; color: #2d3748; }
+        
+        .status-selector { display: flex; gap: 8px; background: #fff; padding: 4px; border: 1px solid #e2e8f0; border-radius: 6px; }
+        .status-btn { border: none; background: transparent; padding: 6px 12px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; color: #718096; }
+        .status-btn.active-green { background: #c6f6d5; color: #22543d; }
+        .status-btn.active-yellow { background: #feebc8; color: #744210; }
+        .status-btn.active-red { background: #fed7d7; color: #9b2c2c; }
+
+        /* 예약 불가 경고 메시지 */
+        .disabled-banner { background: #fed7d7; color: #9b2c2c; padding: 12px; border-radius: 6px; text-align: center; font-weight: 600; margin-bottom: 15px; }
+
+        /* 예약 테이블 */
+        .schedule-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 6px; overflow: hidden; border: 1px solid #e2e8f0; }
+        .schedule-table th, .schedule-table td { border: 1px solid #e2e8f0; padding: 12px; text-align: center; font-size: 14px; }
+        .schedule-table th { background: #f7fafc; color: #4a5568; font-weight: 600; }
+        
+        /* 예약 칸 스타일 */
+        .slot-box { min-height: 50px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; }
+        .booked { background: #edf2f7; color: #4a5568; font-size: 13px; border-radius: 4px; padding: 6px; width: 100%; }
+        .booked-name { font-weight: 700; color: #2d3748; }
+        .booked-purpose { font-size: 11px; color: #718096; }
+        
+        .book-input-group { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+        .book-input-group input { padding: 5px 8px; border: 1px solid #cbd5e0; border-radius: 4px; font-size: 12px; width: 100%; }
+        .book-btn { background: #3182ce; color: #fff; border: none; padding: 5px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600; }
+        .book-btn:hover { background: #2b6cb0; }
+        .cancel-btn { background: none; border: none; color: #e53e3e; font-size: 11px; cursor: pointer; text-decoration: underline; margin-top: 2px; }
+    </style>
+</head>
+<body>
+
+    <div id="app" class="container">
+        <h1>
+            Oral health 연구팀 치약 배합기 예약창
+            <span class="sync-status" :class="{ synced: isSynced, syncing: !isSynced }">
+                {{ syncStatusText }}
+            </span>
+        </h1>
+
+        <!-- 오늘 예약현황 요약 -->
+        <div class="today-summary">
+            <h3>
+                <span>📅 오늘({{ todayName }}) 실시간 예약 현황 요약</span>
+            </h3>
+            <div class="summary-list">
+                <span v-for="summary in todaySummaries" class="summary-badge" :key="summary.mixerId">
+                    <b>{{ summary.name }}:</b> {{ summary.status }}
+                </span>
+            </div>
+        </div>
+
+        <!-- 기기 선택 탭 -->
+        <div class="mixer-tabs">
+            <button v-for="mixer in mixers" 
+                    :class="['mixer-tab', { active: currentMixerId === mixer.id }]" 
+                    @click="currentMixerId = mixer.id"
+                    :key="mixer.id">
+                <span class="status-dot" :class="getStatusDotClass(mixer.id)"></span>
+                {{ mixer.name }}
+            </button>
+        </div>
+
+        <!-- 선택된 기기 상세 패널 -->
+        <div class="mixer-panel" v-if="currentMixer">
+            <div class="panel-header">
+                <div class="panel-title">{{ currentMixer.name }} 예약 관리</div>
+                
+                <!-- 기기 상태 변경 버튼 -->
+                <div class="status-selector">
+                    <button class="status-btn" :class="{ 'active-green': currentMixer.status === '양호' }" @click="updateMixerStatus('양호')">양호</button>
+                    <button class="status-btn" :class="{ 'active-yellow': currentMixer.status === '수리필요' }" @click="updateMixerStatus('수리필요')">수리필요</button>
+                    <button class="status-btn" :class="{ 'active-red': currentMixer.status === '사용불가' }" @click="updateMixerStatus('사용불가')">사용불가</button>
+                </div>
+            </div>
+
+            <!-- 사용 불가 안내 -->
+            <div v-if="currentMixer.status === '사용불가'" class="disabled-banner">
+                ⚠️ 현재 이 기기는 '사용불가' 상태이므로 예약을 진행할 수 없습니다.
+            </div>
+
+            <!-- 주간 예약표 -->
+            <table class="schedule-table">
+                <thead>
+                    <tr>
+                        <th style="width: 100px;">시간</th>
+                        <th v-for="day in days" :key="day">{{ day }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="timeSlot in timeSlots" :key="timeSlot">
+                        <td style="font-weight: 600; background: #f7fafc;">{{ timeSlot }}</td>
+                        <td v-for="day in days" :key="day">
+                            <div class="slot-box">
+                                <!-- 이미 예약된 경우 -->
+                                <template v-if="getBookedInfo(currentMixer.id, day, timeSlot)">
+                                    <div class="booked">
+                                        <div class="booked-name">🔒 {{ getBookedInfo(currentMixer.id, day, timeSlot).name }}</div>
+                                        <div class="booked-purpose">({{ getBookedInfo(currentMixer.id, day, timeSlot).purpose }})</div>
+                                        <button class="cancel-btn" @click="cancelBooking(currentMixer.id, day, timeSlot)">예약 취소</button>
+                                    </div>
+                                </template>
+
+                                <!-- 빈 예약 칸 (기기가 사용 불가면 입력 차단) -->
+                                <template v-else>
+                                    <div v-if="currentMixer.status === '사용불가'" style="color: #a0aec0; font-size: 12px;">예약 불가</div>
+                                    <div v-else class="book-input-group">
+                                        <input type="text" placeholder="이름" v-model="inputData[currentMixer.id + '-' + day + '-' + timeSlot].name">
+                                        <input type="text" placeholder="용도" v-model="inputData[currentMixer.id + '-' + day + '-' + timeSlot].purpose">
+                                        <button class="book-btn" @click="submitBooking(currentMixer.id, day, timeSlot)">예약하기</button>
+                                    </div>
+                                </template>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "https://script.google.com/macros/s/AKfycbyfg7Ot-7Hx1fGbwX4TR5M2rOSHcW9-2k1Qv2b51Sw5hY7CjTxsnI5WuZohuUpCRSEf/exec";
+
+        new Vue({
+            el: '#app',
+            data: {
+                syncStatusText: '동기화 완료',
+                isSynced: true,
+                currentMixerId: '1',
+                mixers: [
+                    { id: '1', name: '1번 배합기', status: '양호' },
+                    { id: '2-large', name: '2번(대형)', status: '양호' },
+                    { id: '2-small', name: '2번(소형)', status: '양호' },
+                    { id: '3', name: '3번 배합기', status: '양호' },
+                    { id: '4', name: '4번 배합기', status: '양호' },
+                    { id: '5', name: '5번 배합기', status: '양호' },
+                    { id: '6', name: '6번 배합기', status: '양호' },
+                ],
+                days: ['월요일', '화요일', '수요일', '목요일', '금요일'],
+                timeSlots: ['오전', '오후'],
+                bookings: [], 
+                inputData: {},
+                todayName: '월요일'
+            },
+            computed: {
+                currentMixer() {
+                    return this.mixers.find(m => m.id === this.currentMixerId);
+                },
+                todaySummaries() {
+                    return this.mixers.map(mixer => {
+                        const morning = this.getBookedInfo(mixer.id, this.todayName, '오전');
+                        const afternoon = this.getBookedInfo(mixer.id, this.todayName, '오후');
+                        let statusStr = "예약 없음";
+                        if (mixer.status === '사용불가') statusStr = "🚫 사용불가";
+                        else if (morning && afternoon) statusStr = `오전(${morning.name}), 오후(${afternoon.name})`;
+                        else if (morning) statusStr = `오전(${morning.name}), 오후(비어있음)`;
+                        else if (afternoon) statusStr = `오전(비어있음), 오후(${afternoon.name})`;
+                        return { mixerId: mixer.id, name: mixer.name, status: statusStr };
+                    });
+                }
+            },
+            created() {
+                const dayIndex = new Date().getDay(); 
+                const dayMap = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+                this.todayName = (dayIndex >= 1 && dayIndex <= 5) ? dayMap[dayIndex] : '월요일'; 
+
+                this.mixers.forEach(m => {
+                    this.days.forEach(d => {
+                        this.timeSlots.forEach(t => {
+                            this.$set(this.inputData, `${m.id}-${d}-${t}`, { name: '', purpose: '' });
+                        });
+                    });
+                });
+
+                this.fetchBookings();
+                setInterval(() => this.fetchBookings(), 5000);
+            },
+            methods: {
+                getStatusDotClass(mixerId) {
+                    const m = this.mixers.find(item => item.id === mixerId);
+                    if (!m || m.status === '양호') return 'dot-green';
+                    if (m.status === '수리필요') return 'dot-yellow';
+                    return 'dot-red';
+                },
+                updateMixerStatus(status) {
+                    this.currentMixer.status = status;
+                },
+                fetchBookings() {
+                    fetch(API_URL)
+                        .then(res => res.json())
+                        .then(data => {
+                            this.bookings = Array.isArray(data) ? data : [];
+                            this.isSynced = true;
+                            this.syncStatusText = '실시간 동기화 중';
+                        })
+                        .catch(err => {
+                            this.isSynced = false;
+                            this.syncStatusText = '동기화 지연';
+                        });
+                },
+                getBookedInfo(mixerId, day, timeSlot) {
+                    return this.bookings.find(b => String(b.mixerId) === String(mixerId) && b.day === day && b.timeSlot === timeSlot);
+                },
+                submitBooking(mixerId, day, timeSlot) {
+                    const key = `${mixerId}-${day}-${timeSlot}`;
+                    const info = this.inputData[key];
+                    if (!info || !info.name || !info.name.trim() || !info.purpose.trim()) {
+                        alert('이름과 용도를 모두 입력해주세요.');
+                        return;
+                    }
+
+                    this.syncStatusText = '저장 중...';
+                    this.isSynced = false;
+
+                    fetch(API_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'book',
+                            mixerId: mixerId,
+                            day: day,
+                            timeSlot: timeSlot,
+                            name: info.name,
+                            purpose: info.purpose
+                        })
+                    })
+                    .then(res => res.json())
+                    .then(res => {
+                        if (res.status === 'success') {
+                            info.name = '';
+                            info.purpose = '';
+                            this.fetchBookings();
+                        } else {
+                            alert('이미 예약된 칸입니다.');
+                            this.fetchBookings();
+                        }
+                    });
+                },
+                cancelBooking(mixerId, day, timeSlot) {
+                    if (!confirm('예약을 취소하시겠습니까?')) return;
+
+                    this.syncStatusText = '취소 중...';
+                    this.isSynced = false;
+
+                    fetch(API_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'cancel',
+                            mixerId: mixerId,
+                            day: day,
+                            timeSlot: timeSlot
+                        })
+                    })
+                    .then(res => res.json())
+                    .then(res => {
+                        this.fetchBookings();
+                    });
+                }
+            }
+        });
+    </script>
+</body>
+</html>
